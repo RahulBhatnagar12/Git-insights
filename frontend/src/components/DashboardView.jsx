@@ -55,6 +55,30 @@ function DashboardView({ username, isRoastMode, onBack }) {
       
       const data = await res.json();
       setProfile(data);
+
+      // Save to localStorage history and full profiles cache
+      try {
+        // 1. Save to basic history (for HomeView list)
+        const localHist = localStorage.getItem('gitinsight_history');
+        let parsedHist = localHist ? JSON.parse(localHist) : [];
+        parsedHist = parsedHist.filter(item => item.username.toLowerCase() !== data.username.toLowerCase());
+        parsedHist.unshift({
+          username: data.username,
+          name: data.name || data.username,
+          avatarUrl: data.avatarUrl,
+          aiAnalysis: { persona: data.aiAnalysis?.persona || 'Developer' }
+        });
+        localStorage.setItem('gitinsight_history', JSON.stringify(parsedHist.slice(0, 5)));
+
+        // 2. Save full profile details (for local LeaderboardView)
+        const localProfs = localStorage.getItem('gitinsight_local_profiles');
+        let parsedProfs = localProfs ? JSON.parse(localProfs) : [];
+        parsedProfs = parsedProfs.filter(item => item.username.toLowerCase() !== data.username.toLowerCase());
+        parsedProfs.unshift(data);
+        localStorage.setItem('gitinsight_local_profiles', JSON.stringify(parsedProfs.slice(0, 20)));
+      } catch (err) {
+        console.warn('Failed to write local cache:', err.message);
+      }
     } catch (err) {
       console.error(err);
       setError(err.message || 'Failed to analyze GitHub profile. Please try again.');

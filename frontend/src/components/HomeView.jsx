@@ -10,28 +10,31 @@ function HomeView({ onSearch, isRoastMode, setIsRoastMode, onNavigateCompare }) 
     { username: 'yyx990803', name: 'Evan You', avatarUrl: 'https://avatars.githubusercontent.com/u/612810?v=4', aiAnalysis: { persona: 'Reactive Artisan' } }
   ];
   const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
+  const [isLocalHistory, setIsLocalHistory] = useState(false);
+
   useEffect(() => {
-    async function fetchHistory() {
-      try {
-        const res = await fetch(`${API_BASE}/api/history`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.length > 0) {
-            setHistory(data);
-          } else {
-            setHistory(MOCK_HISTORIES);
-          }
+    try {
+      const localHist = localStorage.getItem('gitinsight_history');
+      if (localHist) {
+        const parsed = JSON.parse(localHist);
+        if (parsed && parsed.length > 0) {
+          setHistory(parsed);
+          setIsLocalHistory(true);
         } else {
           setHistory(MOCK_HISTORIES);
+          setIsLocalHistory(false);
         }
-      } catch (err) {
-        console.warn('Could not fetch history, using default samples:', err.message);
+      } else {
         setHistory(MOCK_HISTORIES);
-      } finally {
-        setIsLoadingHistory(false);
+        setIsLocalHistory(false);
       }
+    } catch (e) {
+      console.warn('Failed to load local search history:', e.message);
+      setHistory(MOCK_HISTORIES);
+      setIsLocalHistory(false);
+    } finally {
+      setIsLoadingHistory(false);
     }
-    fetchHistory();
   }, []);
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -100,7 +103,7 @@ function HomeView({ onSearch, isRoastMode, setIsRoastMode, onNavigateCompare }) 
       <section className="history-section">
         <h2 className="section-title">
           <History size={20} className="glow-purple" style={{ color: 'var(--accent-purple)' }} />
-          Trending Analyses
+          {isLocalHistory ? 'Your Recent Searches' : 'Trending Analyses'}
         </h2>
         
         {isLoadingHistory ? (

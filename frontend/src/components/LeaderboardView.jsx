@@ -13,11 +13,9 @@ export default function LeaderboardView({ onSelectUser, onBack }) {
 
   async function fetchLeaderboard() {
     setLoading(true);
-    const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
     try {
-      const res = await fetch(`${API_BASE}/api/leaderboard`);
-      if (!res.ok) throw new Error('Failed to fetch leaderboard');
-      const data = await res.json();
+      const localProfs = localStorage.getItem('gitinsight_local_profiles');
+      const data = localProfs ? JSON.parse(localProfs) : [];
       
       const mapped = data.map(dev => {
         // Compute overall ratings dynamically matching dev card calculations
@@ -42,7 +40,7 @@ export default function LeaderboardView({ onSelectUser, onBack }) {
       const sorted = mapped.sort((a, b) => b.overall - a.overall);
       setDevelopers(sorted);
     } catch (err) {
-      console.error(err);
+      console.error('Failed to load local leaderboard:', err);
     } finally {
       setLoading(false);
     }
@@ -133,7 +131,13 @@ export default function LeaderboardView({ onSelectUser, onBack }) {
               </tr>
             </thead>
             <tbody>
-              {filteredDevs.length === 0 ? (
+              {developers.length === 0 ? (
+                <tr>
+                  <td colSpan="6" style={{ padding: '40px 24px', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                    Your local leaderboard is empty. 🚀 Search and analyze some GitHub profiles first to see them ranked here!
+                  </td>
+                </tr>
+              ) : filteredDevs.length === 0 ? (
                 <tr>
                   <td colSpan="6" style={{ padding: '24px', textAlign: 'center', color: 'var(--text-secondary)' }}>
                     No analyzed developers found matching the filters.
