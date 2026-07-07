@@ -118,7 +118,7 @@ export default function LeaderboardView({ onSelectUser, onBack }) {
           <p style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>Retrieving Leaderboard ratings...</p>
         </div>
       ) : (
-        <div className="glass-card" style={{ padding: '0', overflow: 'hidden' }}>
+        <div className="glass-card" style={{ padding: '0', overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
             <thead>
               <tr style={{ color: 'var(--text-muted)', borderBottom: '1px solid var(--border-color)', background: 'rgba(255,255,255,0.02)' }}>
