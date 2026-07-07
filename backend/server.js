@@ -4,7 +4,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import Profile from './models/Profile.js';
 import { fetchGitHubData } from './services/githubService.js';
-import { analyzeProfile, compareProfiles } from './services/geminiService.js';
+import { analyzeProfile, compareProfiles, generateResumeData } from './services/geminiService.js';
 
 dotenv.config();
 
@@ -110,6 +110,19 @@ app.get('/api/history', async (req, res) => {
   }
 });
 
+// 2.5. Get developer leaderboard
+app.get('/api/leaderboard', async (req, res) => {
+  try {
+    const developers = await Profile.find({})
+      .select('username name avatarUrl publicRepos starsCount forksCount languages aiAnalysis.persona analyzedAt')
+      .limit(50);
+    res.json(developers);
+  } catch (error) {
+    console.error('Error fetching leaderboard:', error.message);
+    res.status(500).json({ error: 'Failed to fetch leaderboard' });
+  }
+});
+
 // 3. Compare two profiles
 app.post('/api/compare', async (req, res) => {
   const { userA, userB } = req.body;
@@ -142,6 +155,22 @@ app.post('/api/compare', async (req, res) => {
       return res.status(404).json({ error: `One or both profiles could not be found: ${error.message}` });
     }
     res.status(500).json({ error: error.message || 'An error occurred during profile comparison' });
+  }
+});
+
+// 3.5. Generate AI Resume & Portfolio Data
+app.get('/api/resume/:username', async (req, res) => {
+  const { username } = req.params;
+  try {
+    const profile = await resolveProfile(username);
+    const resumeData = await generateResumeData(profile);
+    res.json({
+      profile,
+      resume: resumeData
+    });
+  } catch (error) {
+    console.error(`Error in /api/resume/${username}:`, error.message);
+    res.status(500).json({ error: error.message || 'Failed to generate resume' });
   }
 });
 

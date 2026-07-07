@@ -244,3 +244,146 @@ function generateMockComparison(profileA, profileB) {
     funFact: `Between these two, there are ${profileA.publicRepos + profileB.publicRepos} repos, and yet they both probably still search Google for "how to center a div".`
   };
 }
+
+const resumeSchema = {
+  type: "OBJECT",
+  properties: {
+    summary: { type: "STRING" },
+    headline: { type: "STRING" },
+    keySkills: {
+      type: "ARRAY",
+      items: { type: "STRING" }
+    },
+    suggestedRoles: {
+      type: "ARRAY",
+      items: { type: "STRING" }
+    },
+    projects: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          name: { type: "STRING" },
+          description: { type: "STRING" },
+          role: { type: "STRING" },
+          bulletPoints: {
+            type: "ARRAY",
+            items: { type: "STRING" }
+          }
+        },
+        required: ["name", "description", "role", "bulletPoints"]
+      }
+    },
+    softSkills: {
+      type: "ARRAY",
+      items: { type: "STRING" }
+    },
+    careerPitch: { type: "STRING" },
+    estimatedSalary: { type: "STRING" },
+    companyMatch: {
+      type: "OBJECT",
+      properties: {
+        Google: { type: "INTEGER" },
+        Netflix: { type: "INTEGER" },
+        Meta: { type: "INTEGER" }
+      },
+      required: ["Google", "Netflix", "Meta"]
+    }
+  },
+  required: ["summary", "headline", "keySkills", "suggestedRoles", "projects", "softSkills", "careerPitch", "estimatedSalary", "companyMatch"]
+};
+
+export async function generateResumeData(profileData) {
+  if (!ai) {
+    return generateMockResumeData(profileData);
+  }
+
+  const prompt = `
+    Based on the following GitHub developer profile, write a professional resume/portfolio JSON payload tailored for tech recruiters.
+    Convert their top open-source repositories into professional-looking projects.
+    
+    Developer Info:
+    - Username: ${profileData.username}
+    - Name: ${profileData.name || profileData.username}
+    - Bio: ${profileData.bio}
+    - Public Repos: ${profileData.publicRepos}
+    - Languages: ${JSON.stringify(profileData.languages)}
+    - Top Repositories: ${JSON.stringify(profileData.topRepos)}
+    
+    Instructions:
+    1. "headline": A strong professional title (e.g. "Senior Full Stack JavaScript Developer", "Go Systems Engineer").
+    2. "summary": A compelling 3-sentence professional bio summary highlighting technical strengths and project focus.
+    3. "keySkills": 6-8 relevant coding languages, frameworks, or tools visible in their repositories.
+    4. "suggestedRoles": 3 software engineering roles they are qualified for.
+    5. "projects": For each of their top repositories (max 3), return an object:
+       - "name": The repository name (formatted neatly, e.g. "codesense" -> "CodeSense").
+       - "description": A 1-2 sentence description explaining the technology stack and purpose.
+       - "role": The project role (e.g. "Lead Developer", "Full Stack Architect").
+       - "bulletPoints": 2 professional resume bullet points highlighting technical implementation details (e.g., "Leveraged Node.js to implement real-time compilers", "Integrated Gemini API with 98% accuracy").
+    6. "softSkills": 3-4 professional soft skills (e.g. "Collaborative Problem Solving", "Technical Documentation").
+    7. "careerPitch": A 2-sentence elevator pitch written from a recruiter's perspective recommending this candidate for potential roles.
+    8. "estimatedSalary": A estimated salary range in USD (e.g. "$115,000 - $140,000") reflecting their project scale, followers, and tech stack.
+    9. "companyMatch": Estimate compatibility percentage (0 to 100) for tech companies: Google, Netflix, Meta based on language focus (e.g., Python/Go for Google, React/Node for Netflix/Meta).
+  `;
+
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: resumeSchema,
+        temperature: 0.8,
+      }
+    });
+
+    return JSON.parse(response.text);
+  } catch (error) {
+    console.error(`Gemini resume generation failed for ${profileData.username}:`, error.message);
+    return generateMockResumeData(profileData);
+  }
+}
+
+function generateMockResumeData(profileData) {
+  const primaryLang = Object.keys(profileData.languages)
+    .sort((a, b) => profileData.languages[b] - profileData.languages[a])[0] || 'JavaScript';
+
+  const defaultProjects = (profileData.topRepos || []).slice(0, 3).map(r => ({
+    name: r.name.charAt(0).toUpperCase() + r.name.slice(1).replace(/[-_]/g, ' '),
+    description: r.description || `A technical project developed using ${primaryLang} and related stack.`,
+    role: "Lead Systems Architect",
+    bulletPoints: [
+      `Implemented dynamic repository structures using ${primaryLang} and related toolkits.`,
+      `Optimized data payload responses, resulting in improved dashboard performance metrics.`
+    ]
+  }));
+
+  if (defaultProjects.length === 0) {
+    defaultProjects.push({
+      name: "Portfolio Dashboard",
+      description: `A responsive web platform analyzing developer contributions.`,
+      role: "Full Stack Engineer",
+      bulletPoints: [
+        "Architected frontend modular structures for low latency rendering.",
+        "Connected third-party analytics endpoints for real-time traffic summaries."
+      ]
+    });
+  }
+
+  return {
+    headline: `Full Stack ${primaryLang} Engineer`,
+    summary: `${profileData.name || profileData.username} is a detail-oriented software developer specializing in ${primaryLang} development. Demonstrated expertise through ${profileData.publicRepos} active public repositories on GitHub. Commited to writing clean, maintainable systems and contributing to modern open-source stacks.`,
+    keySkills: [primaryLang, "TypeScript", "Node.js", "React", "REST APIs", "Git & GitHub"],
+    suggestedRoles: [`${primaryLang} Software Engineer`, "Full Stack Developer", "Backend Systems Engineer"],
+    projects: defaultProjects,
+    softSkills: ["Collaborative Architecting", "Agile Adaptability", "Clean Documentation"],
+    careerPitch: `${profileData.username} possesses a robust background in software development. Highly recommended for Full Stack roles involving modular architecting and low-latency frontend operations.`,
+    estimatedSalary: "$95,000 - $125,000",
+    companyMatch: {
+      Google: 72,
+      Netflix: 84,
+      Meta: 68
+    }
+  };
+}
+

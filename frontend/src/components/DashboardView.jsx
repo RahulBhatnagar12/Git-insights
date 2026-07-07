@@ -69,6 +69,37 @@ function DashboardView({ username, isRoastMode, onBack }) {
     fetchProfileData(true);
   };
 
+  // AI Resume & Portfolio States & Retrieve Functions
+  const [resumeData, setResumeData] = useState(null);
+  const [loadingResume, setLoadingResume] = useState(false);
+  const [resumeError, setResumeError] = useState('');
+  const [portfolioTheme, setPortfolioTheme] = useState('glass'); // 'glass', 'cyberpunk', 'minimal'
+
+  useEffect(() => {
+    if ((activeTab === 'resume' || activeTab === 'devcard') && !resumeData) {
+      fetchResumeData();
+    }
+  }, [activeTab]);
+
+  async function fetchResumeData() {
+    setLoadingResume(true);
+    setResumeError('');
+    const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
+    try {
+      const res = await fetch(`${API_BASE}/api/resume/${username}`);
+      if (!res.ok) {
+        throw new Error('Failed to generate resume');
+      }
+      const data = await res.json();
+      setResumeData(data.resume);
+    } catch (err) {
+      console.error(err);
+      setResumeError('Could not generate your AI Resume. Please try again.');
+    } finally {
+      setLoadingResume(false);
+    }
+  }
+
   const copyToClipboard = () => {
     if (profile && profile.aiAnalysis && profile.aiAnalysis.readmeSuggestion) {
       navigator.clipboard.writeText(profile.aiAnalysis.readmeSuggestion);
@@ -244,6 +275,18 @@ function DashboardView({ username, isRoastMode, onBack }) {
               onClick={() => setActiveTab('readme')}
             >
               Readme Builder
+            </button>
+            <button 
+              className={`tab-btn ${activeTab === 'resume' ? 'active' : ''}`}
+              onClick={() => setActiveTab('resume')}
+            >
+              AI Resume & Portfolio
+            </button>
+            <button 
+              className={`tab-btn ${activeTab === 'devcard' ? 'active' : ''}`}
+              onClick={() => setActiveTab('devcard')}
+            >
+              AI Developer Card
             </button>
           </div>
 
@@ -573,6 +616,522 @@ function DashboardView({ username, isRoastMode, onBack }) {
                 </div>
               </div>
             )}
+
+            {/* AI RESUME & PORTFOLIO BUILDER TAB */}
+            {activeTab === 'resume' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                
+                <style>{`
+                  @media print {
+                    body * {
+                      visibility: hidden;
+                    }
+                    #printable-resume-sheet, #printable-resume-sheet * {
+                      visibility: visible;
+                    }
+                    #printable-resume-sheet {
+                      position: absolute;
+                      left: 0;
+                      top: 0;
+                      width: 100%;
+                      background: white !important;
+                      color: #111827 !important;
+                      padding: 20px !important;
+                      margin: 0 !important;
+                      box-shadow: none !important;
+                      border: none !important;
+                    }
+                    .print-hide {
+                      display: none !important;
+                    }
+                  }
+                `}</style>
+
+                {/* Theme Selector & Actions Bar */}
+                <div className="glass-card print-hide" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', padding: '16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontSize: '0.85rem', fontWeight: 'bold', color: 'var(--text-secondary)' }}>Portfolio Theme:</span>
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      {['glass', 'cyberpunk', 'minimal'].map(t => (
+                        <button
+                          key={t}
+                          onClick={() => setPortfolioTheme(t)}
+                          className={`btn ${portfolioTheme === t ? 'btn-primary' : 'btn-secondary'}`}
+                          style={{ padding: '0.4rem 0.8rem', fontSize: '0.75rem', textTransform: 'capitalize' }}
+                        >
+                          {t}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  
+                  <button 
+                    disabled={loadingResume || !resumeData}
+                    onClick={() => window.print()} 
+                    className="btn btn-primary"
+                    style={{ gap: '8px' }}
+                  >
+                    🖨️ Export PDF / Print Resume
+                  </button>
+                </div>
+
+                {/* Loading / Error states */}
+                {loadingResume && (
+                  <div className="glass-card" style={{ padding: '40px', textAlign: 'center' }}>
+                    <div className="loading-spinner" style={{ margin: '0 auto 16px' }}></div>
+                    <p style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>Generating AI Resume & Portfolio...</p>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>Molding repository structures into career milestones...</p>
+                  </div>
+                )}
+
+                {resumeError && (
+                  <div className="glass-card" style={{ padding: '30px', textAlign: 'center', color: 'var(--accent-rose)' }}>
+                    <p style={{ fontWeight: 'bold' }}>{resumeError}</p>
+                    <button className="btn btn-secondary" onClick={fetchResumeData} style={{ marginTop: '10px' }}>Retry</button>
+                  </div>
+                )}
+
+                {/* Live Preview Display (Theme Aware) */}
+                {!loadingResume && resumeData && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                    
+                    {/* Live Portfolio Interactive Preview */}
+                    <div className="print-hide">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
+                        <Sparkles size={14} style={{ color: 'var(--accent-purple)' }} />
+                        <span style={{ fontSize: '0.78rem', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--text-muted)' }}>
+                          Interactive Portfolio Preview (Public Landing Page)
+                        </span>
+                      </div>
+                      
+                      {/* Theme classes wrapper */}
+                      <div 
+                        style={{
+                          borderRadius: '12px',
+                          overflow: 'hidden',
+                          border: portfolioTheme === 'cyberpunk' ? '2px solid #39ff14' : portfolioTheme === 'minimal' ? '1px solid #d1d5db' : '1px solid var(--border-color)',
+                          background: portfolioTheme === 'cyberpunk' ? '#0d0d0d' : portfolioTheme === 'minimal' ? '#ffffff' : 'var(--bg-secondary)',
+                          color: portfolioTheme === 'cyberpunk' ? '#39ff14' : portfolioTheme === 'minimal' ? '#111827' : 'var(--text-primary)',
+                          fontFamily: portfolioTheme === 'cyberpunk' ? 'Courier New, monospace' : 'inherit',
+                          padding: '30px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '24px',
+                          boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)'
+                        }}
+                      >
+                        {/* Portfolio Hero Header */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '20px', borderBottom: portfolioTheme === 'minimal' ? '2px solid #111827' : '1px solid rgba(255,255,255,0.1)', paddingBottom: '20px' }}>
+                          <img 
+                            src={profile.avatarUrl} 
+                            alt={profile.name} 
+                            style={{ 
+                              width: '80px', 
+                              height: '80px', 
+                              borderRadius: portfolioTheme === 'minimal' ? '0' : '50%',
+                              border: portfolioTheme === 'cyberpunk' ? '2px solid #39ff14' : '2px solid var(--accent-purple)' 
+                            }} 
+                          />
+                          <div>
+                            <h1 style={{ fontSize: '1.75rem', fontWeight: '800', margin: 0 }}>{profile.name || profile.username}</h1>
+                            <p style={{ 
+                              fontSize: '1rem', 
+                              fontWeight: '600', 
+                              color: portfolioTheme === 'cyberpunk' ? '#00ffff' : portfolioTheme === 'minimal' ? '#4b5563' : 'var(--accent-purple)', 
+                              margin: '4px 0 0' 
+                            }}>
+                              🚀 {resumeData.headline}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Summary Section */}
+                        <div>
+                          <h3 style={{ fontSize: '1rem', fontWeight: 'bold', textTransform: 'uppercase', marginBottom: '8px' }}>About Me</h3>
+                          <p style={{ fontSize: '0.9rem', lineHeight: '1.5rem', color: portfolioTheme === 'minimal' ? '#374151' : 'var(--text-secondary)' }}>
+                            {resumeData.summary}
+                          </p>
+                        </div>
+
+                        {/* Core Skills section */}
+                        <div>
+                          <h3 style={{ fontSize: '1rem', fontWeight: 'bold', textTransform: 'uppercase', marginBottom: '10px' }}>Core Tech Stack</h3>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                            {resumeData.keySkills.map((skill, index) => (
+                              <span 
+                                key={index} 
+                                style={{
+                                  fontSize: '0.78rem',
+                                  fontWeight: 'bold',
+                                  padding: '4px 10px',
+                                  borderRadius: portfolioTheme === 'minimal' ? '2px' : '20px',
+                                  background: portfolioTheme === 'cyberpunk' ? 'transparent' : portfolioTheme === 'minimal' ? '#f3f4f6' : 'rgba(255,255,255,0.03)',
+                                  border: portfolioTheme === 'cyberpunk' ? '1px solid #39ff14' : '1px solid var(--border-color)',
+                                  color: portfolioTheme === 'cyberpunk' ? '#39ff14' : portfolioTheme === 'minimal' ? '#111827' : 'var(--text-primary)'
+                                }}
+                              >
+                                {skill}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Projects section */}
+                        <div>
+                          <h3 style={{ fontSize: '1rem', fontWeight: 'bold', textTransform: 'uppercase', marginBottom: '14px' }}>Featured Projects</h3>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
+                            {resumeData.projects.map((proj, idx) => (
+                              <div 
+                                key={idx} 
+                                style={{
+                                  padding: '16px',
+                                  borderRadius: portfolioTheme === 'minimal' ? '0' : '8px',
+                                  background: portfolioTheme === 'cyberpunk' ? 'transparent' : portfolioTheme === 'minimal' ? '#f9fafb' : 'rgba(255,255,255,0.01)',
+                                  border: portfolioTheme === 'cyberpunk' ? '1px solid #00ffff' : '1px solid var(--border-color)',
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  gap: '10px'
+                                }}
+                              >
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                                  <h4 style={{ fontSize: '0.95rem', fontWeight: 'bold', margin: 0 }}>{proj.name}</h4>
+                                  <span style={{ fontSize: '0.7rem', color: portfolioTheme === 'cyberpunk' ? '#39ff14' : 'var(--text-secondary)', fontWeight: 'bold' }}>
+                                    {proj.role}
+                                  </span>
+                                </div>
+                                <p style={{ fontSize: '0.8rem', color: portfolioTheme === 'minimal' ? '#4b5563' : 'var(--text-secondary)', margin: 0 }}>
+                                  {proj.description}
+                                </p>
+                                <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '0.78rem', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                  {proj.bulletPoints.map((bp, bidx) => (
+                                    <li key={bidx} style={{ color: portfolioTheme === 'minimal' ? '#374151' : 'var(--text-primary)' }}>{bp}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                      </div>
+                    </div>
+
+                    {/* Printable A4 Resume Sheet */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <span className="print-hide" style={{ fontSize: '0.78rem', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--text-muted)' }}>
+                        A4 PDF Resume Layout Sheet
+                      </span>
+                      
+                      <div 
+                        id="printable-resume-sheet" 
+                        style={{
+                          background: 'white',
+                          color: '#111827',
+                          fontFamily: 'system-ui, -apple-system, sans-serif',
+                          padding: '40px',
+                          border: '1px solid #e5e7eb',
+                          borderRadius: '8px',
+                          boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '20px'
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #111827', paddingBottom: '14px' }}>
+                          <div>
+                            <h2 style={{ fontSize: '1.8rem', fontWeight: '800', margin: 0, color: '#111827' }}>{profile.name || profile.username}</h2>
+                            <p style={{ fontSize: '1rem', fontWeight: 'bold', color: '#4b5563', margin: '2px 0 0' }}>{resumeData.headline}</p>
+                          </div>
+                          <div style={{ textAlign: 'right', fontSize: '0.78rem', color: '#374151', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                            <span>📧 {profile.username}@github.com</span>
+                            <span>🌐 github.com/{profile.username}</span>
+                            {profile.location && <span>📍 {profile.location}</span>}
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                          <h4 style={{ fontSize: '0.85rem', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.5px', borderBottom: '1px solid #e5e7eb', paddingBottom: '4px', margin: 0, color: '#111827' }}>
+                            Professional Summary
+                          </h4>
+                          <p style={{ fontSize: '0.82rem', lineHeight: '1.4rem', color: '#374151', margin: 0 }}>
+                            {resumeData.summary}
+                          </p>
+                        </div>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                          <h4 style={{ fontSize: '0.85rem', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.5px', borderBottom: '1px solid #e5e7eb', paddingBottom: '4px', margin: 0, color: '#111827' }}>
+                            Technical Skills
+                          </h4>
+                          <p style={{ fontSize: '0.82rem', color: '#374151', margin: 0, lineHeight: '1.35rem' }}>
+                            <strong>Languages & Core Tech Stack:</strong> {resumeData.keySkills.join(', ')}
+                            <br />
+                            <strong>Roles & Focus Areas:</strong> {resumeData.suggestedRoles.join(', ')}
+                            <br />
+                            <strong>Methodologies:</strong> {resumeData.softSkills.join(', ')}
+                          </p>
+                        </div>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                          <h4 style={{ fontSize: '0.85rem', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.5px', borderBottom: '1px solid #e5e7eb', paddingBottom: '4px', margin: 0, color: '#111827' }}>
+                            Featured Open Source Projects & Accomplishments
+                          </h4>
+                          
+                          {resumeData.projects.map((proj, idx) => (
+                            <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                                <span style={{ fontSize: '0.9rem', fontWeight: 'bold', color: '#111827' }}>{proj.name}</span>
+                                <span style={{ fontSize: '0.78rem', fontWeight: 'bold', color: '#4b5563' }}>{proj.role}</span>
+                              </div>
+                              <p style={{ fontSize: '0.8rem', color: '#4b5563', margin: 0, fontStyle: 'italic' }}>{proj.description}</p>
+                              <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '0.8rem', display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                                {proj.bulletPoints.map((bp, bidx) => (
+                                  <li key={bidx} style={{ color: '#374151' }}>{bp}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          ))}
+                        </div>
+
+                      </div>
+                    </div>
+
+                  </div>
+                )}
+
+              </div>
+            )}
+
+            {/* AI DEVELOPER COLLECTIBLE CARD & CAREER ESTIMATOR TAB */}
+            {activeTab === 'devcard' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                
+                {/* Loading / Error states */}
+                {loadingResume && (
+                  <div className="glass-card" style={{ padding: '40px', textAlign: 'center' }}>
+                    <div className="loading-spinner" style={{ margin: '0 auto 16px' }}></div>
+                    <p style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>Generating Dev Card & Career Forecast...</p>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>Compiling FIFA stats and company alignment metrics...</p>
+                  </div>
+                )}
+
+                {resumeError && (
+                  <div className="glass-card" style={{ padding: '30px', textAlign: 'center', color: 'var(--accent-rose)' }}>
+                    <p style={{ fontWeight: 'bold' }}>{resumeError}</p>
+                    <button className="btn btn-secondary" onClick={fetchResumeData} style={{ marginTop: '10px' }}>Retry</button>
+                  </div>
+                )}
+
+                {/* Main Dev Card Layout */}
+                {!loadingResume && resumeData && (() => {
+                  const spd = Math.min(99, Math.max(50, profile.publicRepos * 3 + (profile.recentActivity?.length || 0) * 2));
+                  const lan = Math.min(99, Math.max(45, 50 + Object.keys(profile.languages || {}).length * 8));
+                  const doc = profile.bio ? 85 : 55;
+                  const crd = Math.min(99, Math.max(40, 50 + (profile.starsCount || 0) * 12));
+                  const com = Math.min(99, Math.max(45, 45 + (profile.forksCount || 0) * 10));
+                  const prj = Math.min(99, Math.max(40, 50 + (profile.topRepos?.length || 0) * 10));
+                  const overall = Math.round((spd + lan + doc + crd + com + prj) / 6);
+
+                  return (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px', alignItems: 'start' }}>
+                      
+                      {/* Left: Collectible Card */}
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
+                        <div style={{ fontSize: '0.78rem', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--text-muted)' }}>
+                          ✨ 3D-Like FIFA Dev Card
+                        </div>
+                        
+                        <div 
+                          className="glass-card" 
+                          style={{
+                            width: '320px',
+                            height: '460px',
+                            borderRadius: '24px',
+                            background: 'linear-gradient(135deg, rgba(23, 23, 37, 0.95) 0%, rgba(10, 10, 15, 0.98) 100%)',
+                            border: '3px solid var(--accent-purple)',
+                            boxShadow: '0 0 30px rgba(139, 92, 246, 0.4), inset 0 0 20px rgba(139, 92, 246, 0.2)',
+                            position: 'relative',
+                            padding: '24px',
+                            color: 'white',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            justifyContent: 'space-between',
+                            overflow: 'hidden'
+                          }}
+                        >
+                          <div style={{ position: 'absolute', top: '-50px', left: '-50px', width: '150px', height: '150px', borderRadius: '50%', background: 'rgba(139, 92, 246, 0.15)', filter: 'blur(30px)', pointerEvents: 'none' }} />
+
+                          <div style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '10px', textAlign: 'center', zIndex: 2 }}>
+                            <span style={{ 
+                              fontSize: '0.75rem', 
+                              fontWeight: '900', 
+                              textTransform: 'uppercase', 
+                              letterSpacing: '1.5px', 
+                              color: 'var(--accent-purple)',
+                              textShadow: '0 0 10px rgba(139,92,246,0.6)'
+                            }}>
+                              {profile.aiAnalysis.persona}
+                            </span>
+                          </div>
+
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '14px 0', zIndex: 2 }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                              <span style={{ fontSize: '3rem', fontWeight: '950', lineHeight: 1, background: 'linear-gradient(135deg, #a78bfa 0%, #8b5cf6 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+                                {overall}
+                              </span>
+                              <span style={{ fontSize: '0.62rem', fontWeight: 'bold', color: 'rgba(255,255,255,0.6)', marginTop: '4px', textTransform: 'uppercase' }}>OVERALL</span>
+                            </div>
+
+                            <div style={{
+                              position: 'relative',
+                              width: '105px',
+                              height: '105px',
+                              borderRadius: '50%',
+                              padding: '4px',
+                              background: 'linear-gradient(135deg, #a78bfa 0%, #ef4444 100%)',
+                              boxShadow: '0 0 15px rgba(139, 92, 246, 0.4)'
+                            }}>
+                              <img 
+                                src={profile.avatarUrl} 
+                                alt={profile.name} 
+                                style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover', background: 'var(--bg-primary)' }} 
+                              />
+                            </div>
+                          </div>
+
+                          <div style={{ textAlign: 'center', zIndex: 2 }}>
+                            <h3 style={{ fontSize: '1.2rem', fontWeight: '900', margin: 0, letterSpacing: '0.5px' }}>{profile.name || profile.username}</h3>
+                            <span style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', fontWeight: '600' }}>@{profile.username}</span>
+                          </div>
+
+                          <div 
+                            style={{ 
+                              display: 'grid', 
+                              gridTemplateColumns: 'repeat(3, 1fr)', 
+                              gap: '12px 6px', 
+                              background: 'rgba(255,255,255,0.03)', 
+                              border: '1px solid rgba(255,255,255,0.05)', 
+                              borderRadius: '16px', 
+                              padding: '12px 8px', 
+                              marginTop: '12px',
+                              zIndex: 2 
+                            }}
+                          >
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                              <span style={{ fontSize: '1.05rem', fontWeight: '800', color: '#10b981' }}>{spd}</span>
+                              <span style={{ fontSize: '0.62rem', fontWeight: 'bold', color: 'rgba(255,255,255,0.5)' }}>SPD</span>
+                            </div>
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                              <span style={{ fontSize: '1.05rem', fontWeight: '800', color: '#3b82f6' }}>{lan}</span>
+                              <span style={{ fontSize: '0.62rem', fontWeight: 'bold', color: 'rgba(255,255,255,0.5)' }}>LAN</span>
+                            </div>
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                              <span style={{ fontSize: '1.05rem', fontWeight: '800', color: '#f59e0b' }}>{doc}</span>
+                              <span style={{ fontSize: '0.62rem', fontWeight: 'bold', color: 'rgba(255,255,255,0.5)' }}>DOC</span>
+                            </div>
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                              <span style={{ fontSize: '1.05rem', fontWeight: '800', color: '#8b5cf6' }}>{crd}</span>
+                              <span style={{ fontSize: '0.62rem', fontWeight: 'bold', color: 'rgba(255,255,255,0.5)' }}>CRD</span>
+                            </div>
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                              <span style={{ fontSize: '1.05rem', fontWeight: '800', color: '#ec4899' }}>{com}</span>
+                              <span style={{ fontSize: '0.62rem', fontWeight: 'bold', color: 'rgba(255,255,255,0.5)' }}>COM</span>
+                            </div>
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                              <span style={{ fontSize: '1.05rem', fontWeight: '800', color: '#6366f1' }}>{prj}</span>
+                              <span style={{ fontSize: '0.62rem', fontWeight: 'bold', color: 'rgba(255,255,255,0.5)' }}>PRJ</span>
+                            </div>
+                          </div>
+
+                          <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '10px', marginTop: '10px', zIndex: 2 }}>
+                            <span style={{ fontSize: '0.6rem', fontWeight: 'bold', background: 'rgba(139,92,246,0.2)', color: 'var(--accent-purple)', padding: '2px 8px', borderRadius: '4px', border: '1px solid rgba(139,92,246,0.3)' }}>
+                              🏆 GRADE A
+                            </span>
+                            <span style={{ fontSize: '0.6rem', fontWeight: 'bold', background: 'rgba(239,68,68,0.15)', color: '#ef4444', padding: '2px 8px', borderRadius: '4px', border: '1px solid rgba(239,68,68,0.3)' }}>
+                              🔥 ACTIVE
+                            </span>
+                          </div>
+
+                        </div>
+                      </div>
+
+                      {/* Right: Career Matcher */}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                        
+                        {/* Salary Estimator Widget */}
+                        <div className="glass-card" style={{ padding: '20px', position: 'relative', overflow: 'hidden' }}>
+                          <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '3px', background: 'linear-gradient(90deg, #10b981, #3b82f6)' }} />
+                          <h4 style={{ fontSize: '0.78rem', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--text-secondary)', margin: '0 0 10px' }}>
+                            AI Market Value Range (Estimated Salary)
+                          </h4>
+                          
+                          <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px' }}>
+                            <span style={{ fontSize: '2.2rem', fontWeight: '950', background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', fontFamily: 'monospace' }}>
+                              {resumeData.estimatedSalary}
+                            </span>
+                            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 'bold' }}>/ year</span>
+                          </div>
+                          <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', margin: '6px 0 0' }}>
+                            Estimation based on repository count, programming language difficulty, stargazers footprint, and code modularity.
+                          </p>
+                        </div>
+
+                        {/* Top Companies Match Progress Rings */}
+                        <div className="glass-card" style={{ padding: '20px' }}>
+                          <h4 style={{ fontSize: '0.78rem', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--text-secondary)', margin: '0 0 14px' }}>
+                            FAANG & Tier-1 Match Forecast
+                          </h4>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', fontWeight: 'bold' }}>
+                                <span style={{ color: 'var(--text-primary)' }}>Google (Systems / Go / Python)</span>
+                                <span style={{ color: 'var(--accent-purple)' }}>{resumeData.companyMatch?.Google || 70}%</span>
+                              </div>
+                              <div style={{ width: '100%', height: '6px', background: 'var(--bg-tertiary)', borderRadius: '4px', overflow: 'hidden' }}>
+                                <div style={{ width: `${resumeData.companyMatch?.Google || 70}%`, height: '100%', background: 'var(--accent-purple)', borderRadius: '4px' }} />
+                              </div>
+                            </div>
+                            
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', fontWeight: 'bold' }}>
+                                <span style={{ color: 'var(--text-primary)' }}>Netflix (React / Node / Frontend)</span>
+                                <span style={{ color: 'var(--accent-rose)' }}>{resumeData.companyMatch?.Netflix || 80}%</span>
+                              </div>
+                              <div style={{ width: '100%', height: '6px', background: 'var(--bg-tertiary)', borderRadius: '4px', overflow: 'hidden' }}>
+                                <div style={{ width: `${resumeData.companyMatch?.Netflix || 80}%`, height: '100%', background: 'var(--accent-rose)', borderRadius: '4px' }} />
+                              </div>
+                            </div>
+
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', fontWeight: 'bold' }}>
+                                <span style={{ color: 'var(--text-primary)' }}>Meta (Web Architect / React / Scale)</span>
+                                <span style={{ color: 'var(--accent-blue)' }}>{resumeData.companyMatch?.Meta || 75}%</span>
+                              </div>
+                              <div style={{ width: '100%', height: '6px', background: 'var(--bg-tertiary)', borderRadius: '4px', overflow: 'hidden' }}>
+                                <div style={{ width: `${resumeData.companyMatch?.Meta || 75}%`, height: '100%', background: 'var(--accent-blue)', borderRadius: '4px' }} />
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Recruiter speech bubble pitch */}
+                        <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', background: 'rgba(139, 92, 246, 0.05)', border: '1px dashed rgba(139, 92, 246, 0.3)', padding: '16px', borderRadius: '16px' }}>
+                          <span style={{ fontSize: '1.5rem', lineHeight: 1 }}>🗣️</span>
+                          <div>
+                            <h5 style={{ fontSize: '0.78rem', fontWeight: 'bold', margin: '0 0 4px', color: 'var(--accent-purple)', textTransform: 'uppercase' }}>AI Recruiter Pitch</h5>
+                            <p style={{ fontSize: '0.78rem', color: 'var(--text-primary)', margin: 0, fontStyle: 'italic', lineHeight: '1.35rem' }}>
+                              "{resumeData.careerPitch}"
+                            </p>
+                          </div>
+                        </div>
+
+                      </div>
+                    </div>
+                  );
+                })()}
+
+              </div>
+            )}
+
+            {/* PRE-EXISTING README OR SUBSEQUENT TAB CLOSE */}
 
           </div>
         </section>

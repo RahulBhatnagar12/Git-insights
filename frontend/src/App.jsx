@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Sparkles, Swords, Search, Flame } from 'lucide-react';
+import { Sparkles, Swords, Search } from 'lucide-react';
 import HomeView from './components/HomeView.jsx';
 import DashboardView from './components/DashboardView.jsx';
 import CompareView from './components/CompareView.jsx';
+import LeaderboardView from './components/LeaderboardView.jsx';
 
 function App() {
-  const [currentView, setCurrentView] = useState('home'); // 'home', 'dashboard', 'compare'
+  const [currentView, setCurrentView] = useState('home'); // 'home', 'dashboard', 'compare', 'leaderboard'
   const [selectedUser, setSelectedUser] = useState('');
   const [isRoastMode, setIsRoastMode] = useState(true);
 
@@ -21,6 +22,10 @@ function App() {
 
   const handleNavigateCompare = () => {
     setCurrentView('compare');
+  };
+
+  const handleNavigateLeaderboard = () => {
+    setCurrentView('leaderboard');
   };
 
   return (
@@ -48,6 +53,13 @@ function App() {
             <Swords size={16} />
             Versus Battle
           </button>
+
+          <button 
+            className={`btn btn-secondary ${currentView === 'leaderboard' ? 'active' : ''}`}
+            onClick={handleNavigateLeaderboard}
+          >
+            🏆 Leaderboard
+          </button>
         </nav>
       </header>
 
@@ -70,6 +82,15 @@ function App() {
         )}
         {currentView === 'compare' && (
           <CompareView 
+            onBack={handleNavigateHome} 
+          />
+        )}
+        {currentView === 'leaderboard' && (
+          <LeaderboardView 
+            onSelectUser={(username) => {
+              setSelectedUser(username);
+              setCurrentView('dashboard');
+            }}
             onBack={handleNavigateHome} 
           />
         )}
